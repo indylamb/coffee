@@ -25,8 +25,7 @@ final class AppStore {
         let june = Person(name: "Grandma June")
         feed = SampleData.feed(maya: maya, sam: sam, june: june)
 
-        if let saveURL, let data = try? Data(contentsOf: saveURL),
-           let saved = try? JSONDecoder().decode(Saved.self, from: data) {
+        if let saveURL, let saved = try? AppStore.load(from: saveURL) {
             me = saved.me
             friends = saved.friends
             requests = saved.requests
@@ -91,11 +90,23 @@ final class AppStore {
 
     // MARK: Saving
 
-    private struct Saved: Codable {
+    struct Saved: Codable {
         var me: Person
         var friends: [Person]
         var requests: [Person]
         var mine: [Post]
+    }
+
+    static func load(from url: URL) throws -> Saved {
+        try JSONDecoder().decode(Saved.self, from: Data(contentsOf: url))
+    }
+
+    /// Writes right away. Call when the app goes to the background.
+    func saveNow() throws {
+        pendingSave?.cancel()
+        guard let saveURL else { return }
+        let snapshot = Saved(me: me, friends: friends, requests: requests, mine: mine)
+        try JSONEncoder().encode(snapshot).write(to: saveURL, options: .atomic)
     }
 
     /// Writes shortly after the last change, off the main thread, so typing stays smooth.

@@ -93,13 +93,15 @@ final class AppStoreTests: XCTestCase {
         XCTAssertEqual(store.published.first { $0.id == post.id }?.audience, [store.friends[0].id])
     }
 
-    func testPostsSurviveARelaunch() async throws {
+    func testPostsSurviveARelaunch() throws {
         let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".json")
         defer { try? FileManager.default.removeItem(at: url) }
         let first = AppStore(saveURL: url)
         let post = Post(author: first.me, title: "Kept", date: .now, blocks: [Block(kind: .text, x: 0, y: 0, w: 6, h: 3, text: "Still here.")])
         first.saveDraft(post)
-        try await Task.sleep(for: .seconds(1.5))
+        try first.saveNow()
+        let saved = try AppStore.load(from: url)
+        XCTAssertTrue(saved.mine.contains { $0.id == post.id })
         let second = AppStore(saveURL: url)
         XCTAssertTrue(second.drafts.contains { $0.id == post.id && $0.title == "Kept" })
     }
