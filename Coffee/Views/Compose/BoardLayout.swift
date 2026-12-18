@@ -65,8 +65,8 @@ enum BoardLayout {
         let y = bottom(of: blocks)
         switch kind {
         case .text: return Block(kind: .text, x: 0, y: y, w: 6, h: 3, text: "")
-        case .photo: return Block(kind: .photo, x: 0, y: y, w: 3, h: 9, placeholder: .init(hex: 0xA3A68A))
-        case .video: return Block(kind: .video, x: 0, y: y, w: 6, h: 11, placeholder: .init(hex: 0x7E6A5C))
+        case .photo: return Block(kind: .photo, x: 0, y: y, w: 3, h: 9, placeholder: 0xA3A68A)
+        case .video: return Block(kind: .video, x: 0, y: y, w: 6, h: 11, placeholder: 0x7E6A5C)
         case .audio: return Block(kind: .audio, x: 0, y: y, w: 6, h: 4, text: "0:42")
         case .note: return Block(kind: .note, x: 0, y: y, w: 2, h: 3, text: "a note")
         case .arrow: return Block(kind: .arrow, x: 0, y: y, w: 1, h: 3)

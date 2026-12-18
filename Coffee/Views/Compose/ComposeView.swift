@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 /// The composer: a calm page to write on. Title, then a free-placement board.
 /// One + button adds blocks (tap to open, or hold and slide to a block and let go).
@@ -14,6 +15,11 @@ struct ComposeView: View {
     @State private var fanOpen = false
     @State private var hovered: Block.Kind?
     @State private var optionFrames: [Block.Kind: CGRect] = [:]
+
+    // Photo and video picking
+    @State private var pickerShown = false
+    @State private var pickingVideo = false
+    @State private var picked: [PhotosPickerItem] = []
 
     var body: some View {
         NavigationStack {
@@ -54,6 +60,13 @@ struct ComposeView: View {
                 ShareView(post: post) { dismiss() }
             }
             .onChange(of: post) { _, newValue in store.saveDraft(newValue) }
+            .photosPicker(isPresented: $pickerShown, selection: $picked, maxSelectionCount: 12,
+                          matching: pickingVideo ? .videos : .images, photoLibrary: .shared())
+            .onChange(of: picked) { _, items in
+                guard !items.isEmpty else { return }
+                picked = []
+                addMedia(items, video: pickingVideo)
+            }
         }
     }
 
@@ -127,10 +140,53 @@ struct ComposeView: View {
     }
 
     private func add(_ kind: Block.Kind) {
+        if kind == .photo || kind == .video {
+            pickingVideo = kind == .video
+            closeFan()
+            pickerShown = true
+            return
+        }
         let block = BoardLayout.newBlock(kind, below: post.blocks)
         post.blocks.append(block)
         selected = block.id
         closeFan()
+    }
+
+    /// Adds a block per picked photo or video right away (in a soft placeholder tone),
+    /// then fills each one in as it finishes loading. One item goes full width;
+    /// several go two to a row.
+    private func addMedia(_ items: [PhotosPickerItem], video: Bool) {
+        let tones: [UInt32] = [0xC9A77F, 0x8FA3A8, 0xA3A68A, 0xB87B5E, 0x7E6A5C]
+        let width = items.count == 1 ? BoardLayout.columns : BoardLayout.columns / 2
+        var top = BoardLayout.bottom(of: post.blocks)
+        var ids: [Block.ID] = []
+        for (i, _) in items.enumerated() {
+            let x = items.count == 1 ? 0 : (i % 2) * width
+            if i > 0 && x == 0 { top += width == BoardLayout.columns ? 14 : 9 }
+            let block = Block(kind: video ? .video : .photo, x: x, y: top, w: width,
+                              h: width == BoardLayout.columns ? 14 : 9, placeholder: tones[i % tones.count])
+            post.blocks.append(block)
+            ids.append(block.id)
+        }
+        for (item, id) in zip(items, ids) {
+            Task {
+                let saved = video ? await MediaStore.saveVideo(from: item) : await MediaStore.savePhoto(from: item)
+                guard let i = post.blocks.firstIndex(where: { $0.id == id }) else { return }
+                guard let saved else {
+                    post.blocks.remove(at: i)
+                    post.blocks = BoardLayout.compact(post.blocks)
+                    return
+                }
+                var block = post.blocks[i]
+                block.mediaFile = saved.file
+                // Height follows the picture's shape: column width is about the screen width / 6.
+                let columnWidth = (UIScreen.main.bounds.width - 32) / CGFloat(BoardLayout.columns)
+                let pointsTall = columnWidth * CGFloat(block.w) / max(saved.aspect, 0.3)
+                block.h = max(4, min(40, Int((pointsTall / BoardLayout.rowHeight).rounded())))
+                post.blocks[i] = block
+                post.blocks = BoardLayout.compact(BoardLayout.settle(post.blocks, holding: id))
+            }
+        }
     }
 
     private func closeFan() {

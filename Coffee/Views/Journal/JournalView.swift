@@ -87,9 +87,9 @@ struct JournalRow: View {
             }
             Spacer(minLength: 0)
             if let first = post.media.first {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(first.placeholder)
+                MediaImage(block: first)
                     .frame(width: 76, height: 76)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
         }
         .padding(.vertical, 18)

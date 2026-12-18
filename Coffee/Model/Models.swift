@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct Person: Identifiable, Hashable {
+struct Person: Identifiable, Hashable, Codable {
     let id: UUID
     var name: String
     var initial: String { String(name.prefix(1)) }
@@ -13,8 +13,8 @@ struct Person: Identifiable, Hashable {
 
 /// One piece of a post, placed on the 6-column board. Positions are in grid units:
 /// x and w in columns (0..<6), y and h in 16pt rows.
-struct Block: Identifiable, Hashable {
-    enum Kind: String, CaseIterable, Hashable {
+struct Block: Identifiable, Hashable, Codable {
+    enum Kind: String, CaseIterable, Hashable, Codable {
         case text, photo, video, audio, note, arrow
 
         var title: String { rawValue.capitalized }
@@ -27,10 +27,15 @@ struct Block: Identifiable, Hashable {
     var w: Int
     var h: Int
     var text: String = ""
-    /// Stand-in for real media until photo and video picking is wired up.
-    var placeholder: Color = Color(hex: 0xC9A77F)
+    /// The tone shown while a photo or video loads, or when there is no media (sample posts).
+    var placeholderHex: UInt32 = 0xC9A77F
+    /// File name of the photo or video in the app's media folder (see MediaStore).
+    var mediaFile: String?
 
-    init(id: UUID = UUID(), kind: Kind, x: Int, y: Int, w: Int, h: Int, text: String = "", placeholder: Color = Color(hex: 0xC9A77F)) {
+    var placeholder: Color { Color(hex: placeholderHex) }
+    var mediaURL: URL? { mediaFile.map(MediaStore.url(for:)) }
+
+    init(id: UUID = UUID(), kind: Kind, x: Int, y: Int, w: Int, h: Int, text: String = "", placeholder: UInt32 = 0xC9A77F, mediaFile: String? = nil) {
         self.id = id
         self.kind = kind
         self.x = x
@@ -38,12 +43,13 @@ struct Block: Identifiable, Hashable {
         self.w = w
         self.h = h
         self.text = text
-        self.placeholder = placeholder
+        self.placeholderHex = placeholder
+        self.mediaFile = mediaFile
     }
 }
 
-struct Post: Identifiable, Hashable {
-    enum Status: Hashable { case published, draft }
+struct Post: Identifiable, Hashable, Codable {
+    enum Status: Hashable, Codable { case published, draft }
 
     let id: UUID
     var author: Person
@@ -51,6 +57,8 @@ struct Post: Identifiable, Hashable {
     var date: Date
     var blocks: [Block]
     var status: Status = .published
+    /// Who can see it: nil means all your friends.
+    var audience: Set<Person.ID>?
 
     init(id: UUID = UUID(), author: Person, title: String, date: Date, blocks: [Block], status: Status = .published) {
         self.id = id
@@ -76,8 +84,3 @@ struct Post: Identifiable, Hashable {
     var monthLabel: String { date.formatted(.dateTime.month(.wide)) }
 }
 
-/// Who a post goes to.
-enum Audience: Hashable {
-    case allFriends
-    case some(Set<Person.ID>)
-}

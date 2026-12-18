@@ -28,11 +28,14 @@ The `.xcodeproj` is generated, so it isn't checked in. Add files under `Coffee/`
 - **Friends**: search, requests with Accept, your friends, and invite by link.
 - **Composer**: a free-placement board with 6 columns and 16pt rows. Drag a block to move it, or drag the corner dot to resize it. Anything you drop onto gets pushed down and springs back if you move away, and everything floats up to fill gaps when you let go (`BoardLayout.swift`, unit tested). One + button adds a block: tap it to open the list, or hold and slide to a block and let go. Save, at the top right, opens Ready to share. Drafts save on their own.
 
+Photos and videos come from your library (pick several at once). They're saved in the app's own folder, sized to their shape on the board, and videos play full screen from the reader. Your posts, drafts, friends and requests are saved on the phone between launches. On the share step, "Just a few" lets you tick which friends see a post.
+
+Every push runs the build and tests on a GitHub Mac runner (`.github/workflows/build.yml`).
+
 ## Not built yet
 
-- A backend and accounts (data is in memory with sample posts in `AppStore`). This will be shared with the web companion later.
-- Real photo, video and voice picking (blocks show colored placeholders).
-- Choosing "Just a few" friends on the share step.
+- A backend and accounts. Friends' posts are sample content in `AppStore`, and the backend will be shared with the web companion later.
+- Recording voice notes (audio blocks are placeholders).
 - An app icon.
 
 ## Fonts

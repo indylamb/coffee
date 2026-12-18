@@ -73,3 +73,34 @@ final class BoardLayoutTests: XCTestCase {
         noOverlaps(board + [added])
     }
 }
+
+final class AppStoreTests: XCTestCase {
+    func testEmptyNewPostIsNotKeptAsADraft() {
+        let store = AppStore(saveURL: nil)
+        let before = store.drafts.count
+        store.saveDraft(Post(author: store.me, title: "", date: .now, blocks: [Block(kind: .text, x: 0, y: 0, w: 6, h: 3)]))
+        XCTAssertEqual(store.drafts.count, before)
+    }
+
+    func testDraftThenShare() {
+        let store = AppStore(saveURL: nil)
+        var post = Post(author: store.me, title: "Snow day", date: .now, blocks: [Block(kind: .text, x: 0, y: 0, w: 6, h: 3, text: "It snowed.")])
+        store.saveDraft(post)
+        XCTAssertTrue(store.drafts.contains { $0.id == post.id })
+        post.audience = [store.friends[0].id]
+        store.share(post)
+        XCTAssertFalse(store.drafts.contains { $0.id == post.id })
+        XCTAssertEqual(store.published.first { $0.id == post.id }?.audience, [store.friends[0].id])
+    }
+
+    func testPostsSurviveARelaunch() async throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let first = AppStore(saveURL: url)
+        let post = Post(author: first.me, title: "Kept", date: .now, blocks: [Block(kind: .text, x: 0, y: 0, w: 6, h: 3, text: "Still here.")])
+        first.saveDraft(post)
+        try await Task.sleep(for: .seconds(1.5))
+        let second = AppStore(saveURL: url)
+        XCTAssertTrue(second.drafts.contains { $0.id == post.id && $0.title == "Kept" })
+    }
+}

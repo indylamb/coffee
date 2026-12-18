@@ -9,6 +9,7 @@ struct ShareView: View {
     var onDone: () -> Void
 
     @State private var everyone = true
+    @State private var chosen: Set<Person.ID> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -26,18 +27,30 @@ struct ShareView: View {
                         Divider().overlay(Color.rule)
                         choice("All your friends", selected: everyone) { everyone = true }
                         Divider().overlay(Color.rule)
-                        choice("Just a few", selected: !everyone) { everyone = false }
+                        choice("Just a few", selected: !everyone) { withAnimation(.easeOut(duration: 0.2)) { everyone = false } }
                         Divider().overlay(Color.rule)
+                        if !everyone {
+                            ForEach(store.friends) { friend in
+                                friendRow(friend)
+                                Divider().overlay(Color.rule)
+                            }
+                            .padding(.leading, 32)
+                            .transition(.opacity)
+                        }
                     }
                 }
                 .padding(.horizontal, 24)
             }
             VStack(spacing: 4) {
                 Button("Share") {
-                    store.share(post, to: .allFriends)
+                    var shared = post
+                    shared.audience = everyone ? nil : chosen
+                    store.share(shared)
                     onDone()
                 }
                 .buttonStyle(.primaryPill)
+                .disabled(!everyone && chosen.isEmpty)
+                .opacity(!everyone && chosen.isEmpty ? 0.4 : 1)
                 Button("Keep as a draft") {
                     store.saveDraft(post)
                     onDone()
@@ -58,6 +71,26 @@ struct ShareView: View {
         }
         .background(Color.paper)
         .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func friendRow(_ friend: Person) -> some View {
+        let on = chosen.contains(friend.id)
+        return Button {
+            if on { chosen.remove(friend.id) } else { chosen.insert(friend.id) }
+        } label: {
+            HStack(spacing: 12) {
+                Avatar(person: friend, size: 32)
+                Text(friend.name).font(CoffeeFont.body).foregroundStyle(Color.ink)
+                Spacer()
+                Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 20, weight: .light))
+                    .foregroundStyle(on ? Color.primaryPill : Color.ink.opacity(0.35))
+            }
+            .frame(height: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func choice(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {

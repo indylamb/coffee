@@ -1,4 +1,5 @@
 import SwiftUI
+import AVKit
 
 /// What one block looks like, in the reader and on the composer board.
 struct BlockContent: View {
@@ -6,6 +7,7 @@ struct BlockContent: View {
     var textFont: Font = CoffeeFont.body
     var editable: Bool
     @Binding var text: String
+    @State private var playing = false
 
     var body: some View {
         switch block.kind {
@@ -25,14 +27,27 @@ struct BlockContent: View {
             }
 
         case .photo:
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(block.placeholder)
+            MediaImage(block: block)
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                 .accessibilityLabel("Photo")
 
         case .video:
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(block.placeholder)
-                .overlay { PlayBadge() }
+            MediaImage(block: block)
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .overlay {
+                    if editable {
+                        PlayBadge()
+                    } else {
+                        Button { playing = true } label: { PlayBadge() }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Play video")
+                    }
+                }
+                .fullScreenCover(isPresented: $playing) {
+                    if let url = block.mediaURL {
+                        VideoPlayerScreen(url: url)
+                    }
+                }
 
         case .audio:
             AudioStrip(duration: block.text)
@@ -102,5 +117,35 @@ struct ArrowShape: Shape {
         p.move(to: end)
         p.addLine(to: CGPoint(x: end.x - rect.width * 0.02, y: end.y - rect.height * 0.22))
         return p
+    }
+}
+
+/// Full-screen playback with a quiet close button.
+struct VideoPlayerScreen: View {
+    let url: URL
+    @Environment(\.dismiss) private var dismiss
+    @State private var player: AVPlayer?
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color.black.ignoresSafeArea()
+            if let player {
+                VideoPlayer(player: player).ignoresSafeArea()
+            }
+            Button { dismiss() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 17, weight: .regular))
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Close")
+            .padding(8)
+        }
+        .onAppear {
+            let player = AVPlayer(url: url)
+            self.player = player
+            player.play()
+        }
+        .onDisappear { player?.pause() }
     }
 }

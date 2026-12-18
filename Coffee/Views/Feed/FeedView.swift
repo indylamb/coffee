@@ -78,9 +78,10 @@ struct MediaStrip: View {
     var body: some View {
         HStack(spacing: 6) {
             ForEach(Array(media.prefix(3).enumerated()), id: \.element.id) { index, block in
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(block.placeholder)
+                MediaImage(block: block)
+                    .frame(maxWidth: .infinity)
                     .frame(height: height)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                     .overlay {
                         if index == 2 && media.count > 3 {
                             Text("+\(media.count - 3)")
