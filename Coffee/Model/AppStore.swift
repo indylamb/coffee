@@ -87,7 +87,7 @@ final class AppStore {
         }
     }
 
-    static var defaultSaveURL: URL {
+    nonisolated static var defaultSaveURL: URL {
         URL.documentsDirectory.appending(path: "coffee.json")
     }
 
