@@ -32,6 +32,7 @@ jobs:
             -project Coffee.xcodeproj \
             -scheme Coffee \
             -destination "id=${{ steps.sim.outputs.udid }}" \
+            -skipPackagePluginValidation -skipMacroValidation \
             CODE_SIGNING_ALLOWED=NO \
             | tee build.log | grep -E "error:|warning: .*deprecated|Test Case .* (passed|failed)|\*\* (BUILD|TEST)" || true
           grep -q "\*\* TEST SUCCEEDED \*\*" build.log

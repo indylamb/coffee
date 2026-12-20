@@ -30,11 +30,24 @@ The `.xcodeproj` is generated, so it isn't checked in. Add files under `Coffee/`
 
 Photos and videos come from your library (pick several at once). They're saved in the app's own folder, sized to their shape on the board, and videos play full screen from the reader. Your posts, drafts, friends and requests are saved on the phone between launches. On the share step, "Just a few" lets you tick which friends see a post.
 
+## Backend
+
+Accounts, friends and posts live in Supabase (project "Coffee"). The tables and privacy rules are in `supabase/migrations/`: you see your own posts and drafts, and a friend's published post only if it's for all their friends or you're one of the few they picked. Photos and videos sit in a private `media` bucket at `<author id>/<file>`, readable only by people who can read a post that uses them.
+
+- **Sign in**: type your email, then the six-digit code it sends. The first time, the app asks what friends call you.
+- **Friends**: everyone gets a short code (like `maple-4821`, in Settings and on the Friends tab). Search by code or name to Add someone; they see a request and Accept. If two people ask each other, they're simply friends.
+- **Posts**: drafts and shared posts save on the phone first and upload in the background, with their photos and videos. If you're offline they wait and go up on the next refresh (on launch, when you come back to the app, or pull down on Feed or Friends).
+- The app's connection details are in `Coffee/Backend/SupabaseBackend.swift`. The publishable key is meant to ship in apps; the rules decide what it can do.
+
+Tests use a pretend server (`CoffeeTests/SyncTests.swift`), so they run without the network. Without a backend the store falls back to the sample posts.
+
 Every push runs the build and tests on a GitHub Mac runner (`.github/workflows/build.yml`).
 
 ## Not built yet
 
-- A backend and accounts. Friends' posts are sample content in `AppStore`, and the backend will be shared with the web companion later.
+- Sign in with Apple (needs an Apple Developer account).
+- Notifications when a friend shares something.
+- The web companion (it will use the same Supabase tables).
 - Recording voice notes (audio blocks are placeholders).
 - An app icon.
 

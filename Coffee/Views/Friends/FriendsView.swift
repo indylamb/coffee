@@ -4,6 +4,7 @@ import SwiftUI
 struct FriendsView: View {
     @Environment(AppStore.self) private var store
     @State private var query = ""
+    @State private var found: [Person] = []
 
     var body: some View {
         ScrollView {
@@ -18,7 +19,9 @@ struct FriendsView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 16, weight: .light))
                         .foregroundStyle(Color.inkSoft)
-                    TextField("Find a friend by name or number", text: $query)
+                    TextField("Find a friend by name or code", text: $query)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
                         .font(CoffeeFont.body)
                         .foregroundStyle(Color.ink)
                 }
@@ -26,6 +29,23 @@ struct FriendsView: View {
                 .frame(height: 46)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.secondaryPill))
                 .padding(.bottom, 26)
+
+                if !newPeople.isEmpty {
+                    SmallCapsLabel("People").padding(.bottom, 8)
+                    Divider().overlay(Color.rule)
+                    ForEach(newPeople) { person in
+                        row(person) {
+                            if store.sent.contains(where: { $0.id == person.id }) {
+                                Text("Asked").font(CoffeeFont.button).foregroundStyle(Color.inkSoft)
+                            } else {
+                                Button("Add") { withAnimation { store.requestFriend(person) } }
+                                    .buttonStyle(.primaryPill)
+                            }
+                        }
+                        Divider().overlay(Color.rule)
+                    }
+                    Spacer().frame(height: 26)
+                }
 
                 if !store.requests.isEmpty {
                     SmallCapsLabel("Requests").padding(.bottom, 8)
@@ -48,14 +68,45 @@ struct FriendsView: View {
                     Divider().overlay(Color.rule)
                 }
 
-                Button("Invite someone by link") {}
+                if !store.sent.isEmpty && query.isEmpty {
+                    ForEach(store.sent) { person in
+                        row(person) {
+                            Text("Asked").font(CoffeeFont.button).foregroundStyle(Color.inkSoft)
+                        }
+                        Divider().overlay(Color.rule)
+                    }
+                }
+
+                if let handle = store.me.handle {
+                    ShareLink(item: "Come read my letters on Coffee. Find me with my code: \(handle)") {
+                        Text("Invite someone")
+                    }
                     .buttonStyle(.secondaryPill)
                     .padding(.top, 20)
+                    SmallCapsLabel("Your code is \(handle)")
+                        .padding(.top, 12)
+                } else {
+                    Button("Invite someone by link") {}
+                        .buttonStyle(.secondaryPill)
+                        .padding(.top, 20)
+                }
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 24)
         }
         .background(Color.paper)
+        .refreshable { await store.refresh() }
+        .task(id: query) {
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            found = await store.findPeople(query)
+        }
+    }
+
+    /// Search results who aren't already friends or waiting on you.
+    private var newPeople: [Person] {
+        let known = Set((store.friends + store.requests).map(\.id))
+        return found.filter { !known.contains($0.id) }
     }
 
     private var filtered: [Person] {

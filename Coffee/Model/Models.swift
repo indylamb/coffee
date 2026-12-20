@@ -3,11 +3,14 @@ import SwiftUI
 struct Person: Identifiable, Hashable, Codable {
     let id: UUID
     var name: String
+    /// Short code friends type to find you, like "maple-4821". Only for real accounts.
+    var handle: String?
     var initial: String { String(name.prefix(1)) }
 
-    init(id: UUID = UUID(), name: String) {
+    init(id: UUID = UUID(), name: String, handle: String? = nil) {
         self.id = id
         self.name = name
+        self.handle = handle
     }
 }
 

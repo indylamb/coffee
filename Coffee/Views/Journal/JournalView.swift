@@ -149,14 +149,49 @@ struct Avatar: View {
 }
 
 struct SettingsView: View {
+    @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @State private var editingName = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Settings").font(CoffeeFont.screenTitle).foregroundStyle(Color.ink).padding(.bottom, 16)
-            ForEach(["Your name and photo", "Notifications", "Privacy", "Sign out"], id: \.self) { row in
+            Button { editingName = true } label: {
+                HStack {
+                    Text("Your name").foregroundStyle(Color.ink)
+                    Spacer()
+                    Text(store.me.name).foregroundStyle(Color.inkSoft)
+                }
+                .font(CoffeeFont.body)
+                .frame(maxWidth: .infinity, minHeight: 54)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!store.isOnline)
+            Divider().overlay(Color.rule)
+            if let handle = store.me.handle {
+                HStack {
+                    Text("Your code")
+                    Spacer()
+                    Text(handle).foregroundStyle(Color.inkSoft).textSelection(.enabled)
+                }
+                .font(CoffeeFont.body)
+                .foregroundStyle(Color.ink)
+                .frame(minHeight: 54)
+                Divider().overlay(Color.rule)
+            }
+            ForEach(["Notifications", "Privacy"], id: \.self) { row in
                 Text(row).font(CoffeeFont.body).foregroundStyle(Color.ink)
                     .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+                Divider().overlay(Color.rule)
+            }
+            if store.backend != nil {
+                Button("Sign out") { Task { await store.signOut() } }
+                    .font(CoffeeFont.body)
+                    .foregroundStyle(Color.ink)
+                    .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
                 Divider().overlay(Color.rule)
             }
             Spacer()
@@ -173,5 +208,9 @@ struct SettingsView: View {
         }
         .background(Color.paper)
         .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $editingName) {
+            NameView(title: "Your name") { editingName = false }
+                .environment(store)
+        }
     }
 }

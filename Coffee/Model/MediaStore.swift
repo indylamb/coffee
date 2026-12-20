@@ -88,9 +88,33 @@ extension UIImage {
     }
 }
 
+/// Whose post a block belongs to, so a friend's photo can be fetched from the server.
+private struct MediaOwnerKey: EnvironmentKey {
+    static let defaultValue: UUID? = nil
+}
+
+/// Fetches a file from someone's media folder onto the phone. Returns true once it's there.
+private struct MediaFetcherKey: EnvironmentKey {
+    static let defaultValue: (@MainActor (String, UUID) async -> Bool)? = nil
+}
+
+extension EnvironmentValues {
+    var mediaOwner: UUID? {
+        get { self[MediaOwnerKey.self] }
+        set { self[MediaOwnerKey.self] = newValue }
+    }
+
+    var mediaFetcher: (@MainActor (String, UUID) async -> Bool)? {
+        get { self[MediaFetcherKey.self] }
+        set { self[MediaFetcherKey.self] = newValue }
+    }
+}
+
 /// Shows a block's photo or video still, or its placeholder tone while loading.
 struct MediaImage: View {
     let block: Block
+    @Environment(\.mediaOwner) private var owner
+    @Environment(\.mediaFetcher) private var fetcher
     @State private var image: UIImage?
 
     var body: some View {
@@ -105,7 +129,10 @@ struct MediaImage: View {
         }
         .clipped()
         .task(id: block.mediaFile) {
-            guard let url = block.mediaURL else { image = nil; return }
+            guard let file = block.mediaFile, let url = block.mediaURL else { image = nil; return }
+            if !FileManager.default.fileExists(atPath: url.path), let owner, let fetcher {
+                guard await fetcher(file, owner) else { return }
+            }
             let loaded: UIImage?
             if block.kind == .video {
                 loaded = await MediaStore.thumbnail(for: url)

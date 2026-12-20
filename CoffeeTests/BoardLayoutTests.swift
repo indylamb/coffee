@@ -74,6 +74,7 @@ final class BoardLayoutTests: XCTestCase {
     }
 }
 
+@MainActor
 final class AppStoreTests: XCTestCase {
     func testEmptyNewPostIsNotKeptAsADraft() {
         let store = AppStore(saveURL: nil)

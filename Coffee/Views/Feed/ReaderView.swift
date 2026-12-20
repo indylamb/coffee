@@ -30,6 +30,7 @@ struct ReaderView: View {
         }
         .background(Color.paper)
         .toolbar(.hidden, for: .navigationBar)
+        .environment(\.mediaOwner, post.author.id)
     }
 }
 

@@ -2,17 +2,23 @@ import SwiftUI
 
 @main
 struct CoffeeApp: App {
-    @State private var store = AppStore()
+    @State private var store = AppStore(backend: SupabaseBackend())
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(store)
+                .environment(\.mediaFetcher, { [store] file, owner in await store.fetchMedia(file, owner: owner) })
                 .preferredColorScheme(.light)
+                .task { await store.start() }
         }
-        .onChange(of: scenePhase) { _, phase in
-            if phase != .active { try? store.saveNow() }
+        .onChange(of: scenePhase) { old, phase in
+            if phase != .active {
+                try? store.saveNow()
+            } else if old == .background {
+                Task { await store.refresh() }
+            }
         }
     }
 }
@@ -48,6 +54,12 @@ struct RootView: View {
             if loading {
                 LoadingView { withAnimation(.easeOut(duration: 0.4)) { loading = false } }
                     .transition(.opacity)
+            } else if store.account == .checking {
+                Color.paper.ignoresSafeArea()
+            } else if store.account == .signedOut {
+                SignInView().transition(.opacity)
+            } else if store.account == .needsName {
+                NameView().transition(.opacity)
             } else {
                 VStack(spacing: 0) {
                     Group {
@@ -63,6 +75,7 @@ struct RootView: View {
                 .transition(.opacity)
             }
         }
+        .animation(.easeOut(duration: 0.3), value: store.account)
         .fullScreenCover(item: $composing) { post in
             ComposeView(post: post)
                 .environment(store)

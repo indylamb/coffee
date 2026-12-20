@@ -19,6 +19,16 @@ struct FeedView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
+            .refreshable { await store.refresh() }
+            .overlay {
+                if store.feed.isEmpty {
+                    Text("When friends share something, it shows up here.")
+                        .font(CoffeeFont.body)
+                        .foregroundStyle(Color.inkSoft)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 40)
+                }
+            }
             .safeAreaInset(edge: .top, spacing: 0) {
                 HStack {
                     Wordmark()
@@ -67,6 +77,7 @@ struct PostCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardSurface()
         .contentShape(Rectangle())
+        .environment(\.mediaOwner, post.author.id)
     }
 }
 
