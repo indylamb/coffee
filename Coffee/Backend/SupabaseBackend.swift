@@ -57,7 +57,7 @@ final class SupabaseBackend: Backend {
 
     // MARK: Friends
 
-    func circle() async throws -> Circle {
+    func circle() async throws -> FriendCircle {
         let me = try await me()
         let rows: [FriendshipRow] = try await client.from("friendships")
             .select("requester, addressee, status, requester_profile:profiles!friendships_requester_fkey(id, name, handle), addressee_profile:profiles!friendships_addressee_fkey(id, name, handle)")
@@ -158,8 +158,8 @@ struct FriendshipRow: Codable, Equatable {
     var requester_profile: ProfileRow?
     var addressee_profile: ProfileRow?
 
-    static func circle(from rows: [FriendshipRow], me: UUID) -> Circle {
-        var circle = Circle()
+    static func circle(from rows: [FriendshipRow], me: UUID) -> FriendCircle {
+        var circle = FriendCircle()
         for row in rows {
             let theyAsked = row.addressee == me
             guard let other = (theyAsked ? row.requester_profile : row.addressee_profile)?.friend else { continue }

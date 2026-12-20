@@ -15,7 +15,7 @@ protocol Backend: AnyObject, Sendable {
     func profile(_ id: UUID) async throws -> Person
     func setName(_ name: String) async throws
 
-    func circle() async throws -> Circle
+    func circle() async throws -> FriendCircle
     func findPeople(_ query: String) async throws -> [Person]
     /// Asks someone to be friends. If they had already asked you, you become friends.
     func requestFriend(_ id: UUID) async throws
@@ -33,7 +33,7 @@ protocol Backend: AnyObject, Sendable {
 }
 
 /// Your friends, the requests waiting for you, and the ones you've sent.
-struct Circle: Equatable {
+struct FriendCircle: Equatable {
     var friends: [Person] = []
     var requests: [Person] = []
     var sent: [Person] = []

@@ -5,7 +5,7 @@ import XCTest
 final class FakeBackend: Backend, @unchecked Sendable {
     var userID: UUID?
     var profiles: [UUID: Person] = [:]
-    var circleValue = Circle()
+    var circleValue = FriendCircle()
     var feedPosts: [Post] = []
     var saved: [UUID: Post] = [:]
     var deleted: [UUID] = []
@@ -34,7 +34,7 @@ final class FakeBackend: Backend, @unchecked Sendable {
         guard let id = userID else { throw Failure() }
         profiles[id]?.name = name
     }
-    func circle() async throws -> Circle { circleValue }
+    func circle() async throws -> FriendCircle { circleValue }
     func findPeople(_ query: String) async throws -> [Person] { [] }
     func requestFriend(_ id: UUID) async throws { requested.append(id) }
     func accept(_ id: UUID) async throws { accepted.append(id) }
@@ -132,7 +132,7 @@ final class SyncTests: XCTestCase {
         let backend = FakeBackend()
         let maya = Person(name: "Maya")
         let alex = Person(name: "Alex")
-        backend.circleValue = Circle(friends: [maya], requests: [alex], sent: [])
+        backend.circleValue = FriendCircle(friends: [maya], requests: [alex], sent: [])
         backend.feedPosts = [Post(author: maya, title: "Lisbon", date: .now, blocks: [])]
         let store = try await signedInStore(backend)
         XCTAssertEqual(store.friends, [maya])
