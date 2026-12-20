@@ -162,6 +162,6 @@ final class SyncTests: XCTestCase {
         let post = Post(author: Person(name: "Me"), title: "Hi", date: .now, blocks: [])
         let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(PostWrite(post))) as? [String: Any]
         XCTAssertTrue(json?["audience"] is NSNull)
-        XCTAssertEqual(json?["status"] as? String, "draft")
+        XCTAssertEqual(json?["status"] as? String, "published")
     }
 }
