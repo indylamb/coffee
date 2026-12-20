@@ -34,7 +34,7 @@ final class SupabaseBackend: Backend {
         try await client.auth.signOut()
     }
 
-    private func me() async throws -> UUID {
+    private func currentID() async throws -> UUID {
         try await client.auth.session.user.id
     }
 
@@ -49,16 +49,17 @@ final class SupabaseBackend: Backend {
     }
 
     func setName(_ name: String) async throws {
+        let me = try await currentID()
         try await client.from("profiles")
             .update(["name": name])
-            .eq("id", value: try await me().uuidString)
+            .eq("id", value: me.uuidString)
             .execute()
     }
 
     // MARK: Friends
 
     func circle() async throws -> FriendCircle {
-        let me = try await me()
+        let me = try await currentID()
         let rows: [FriendshipRow] = try await client.from("friendships")
             .select("requester, addressee, status, requester_profile:profiles!friendships_requester_fkey(id, name, handle), addressee_profile:profiles!friendships_addressee_fkey(id, name, handle)")
             .execute()
@@ -79,10 +80,11 @@ final class SupabaseBackend: Backend {
     }
 
     func accept(_ id: UUID) async throws {
+        let me = try await currentID()
         try await client.from("friendships")
             .update(["status": "accepted"])
             .eq("requester", value: id.uuidString)
-            .eq("addressee", value: try await me().uuidString)
+            .eq("addressee", value: me.uuidString)
             .execute()
     }
 
@@ -91,10 +93,11 @@ final class SupabaseBackend: Backend {
     private static let postColumns = "id, title, blocks, status, audience, date, author:profiles(id, name, handle)"
 
     func feed() async throws -> [Post] {
+        let me = try await currentID()
         let rows: [PostRow] = try await client.from("posts")
             .select(Self.postColumns)
             .eq("status", value: "published")
-            .neq("author_id", value: try await me().uuidString)
+            .neq("author_id", value: me.uuidString)
             .order("date", ascending: false)
             .limit(200)
             .execute()
@@ -103,9 +106,10 @@ final class SupabaseBackend: Backend {
     }
 
     func myPosts() async throws -> [Post] {
+        let me = try await currentID()
         let rows: [PostRow] = try await client.from("posts")
             .select(Self.postColumns)
-            .eq("author_id", value: try await me().uuidString)
+            .eq("author_id", value: me.uuidString)
             .order("date", ascending: false)
             .execute()
             .value
@@ -119,7 +123,7 @@ final class SupabaseBackend: Backend {
     }
 
     func delete(_ postID: UUID, mediaFiles: [String]) async throws {
-        let me = try await me()
+        let me = try await currentID()
         try await client.from("posts").delete().eq("id", value: postID.uuidString).execute()
         if !mediaFiles.isEmpty {
             _ = try? await client.storage.from(Self.bucket).remove(paths: mediaFiles.map { "\(me.uuidString.lowercased())/\($0)" })
@@ -129,7 +133,8 @@ final class SupabaseBackend: Backend {
     // MARK: Media
 
     func upload(file: String, data: Data, contentType: String) async throws {
-        let path = "\(try await me().uuidString.lowercased())/\(file)"
+        let me = try await currentID()
+        let path = "\(me.uuidString.lowercased())/\(file)"
         _ = try await client.storage.from(Self.bucket)
             .upload(path, data: data, options: FileOptions(contentType: contentType, upsert: true))
     }
@@ -194,7 +199,7 @@ struct PostRow: Codable, Equatable {
             blocks: blocks,
             status: status == "published" ? .published : .draft
         )
-        post.audience = audience.map(Set.init)
+        post.audience = audience.map { Set($0) }
         return post
     }
 }

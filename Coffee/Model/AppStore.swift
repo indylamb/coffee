@@ -359,11 +359,11 @@ final class AppStore {
     /// Writes shortly after the last change, off the main thread, so typing stays smooth.
     private func save() {
         guard let saveURL, account != .signedOut, account != .checking else { return }
-        let snapshot = snapshot
+        let current = self.snapshot
         pendingSave?.cancel()
         pendingSave = Task.detached(priority: .utility) {
             try? await Task.sleep(for: .milliseconds(400))
-            guard !Task.isCancelled, let data = try? JSONEncoder().encode(snapshot) else { return }
+            guard !Task.isCancelled, let data = try? JSONEncoder().encode(current) else { return }
             try? data.write(to: saveURL, options: .atomic)
         }
     }
