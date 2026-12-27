@@ -1,6 +1,8 @@
 import SwiftUI
+import AuthenticationServices
+import CryptoKit
 
-/// Sign in with your email: we send a six-digit code, you type it in. No passwords.
+/// Sign in with Apple, or with your email: we send a six-digit code, you type it in. No passwords.
 struct SignInView: View {
     @Environment(AppStore.self) private var store
     @State private var email = ""
@@ -8,6 +10,7 @@ struct SignInView: View {
     @State private var codeSent = false
     @State private var working = false
     @State private var problem: String?
+    @State private var nonce = ""
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -25,6 +28,23 @@ struct SignInView: View {
                     .font(CoffeeFont.body)
                     .foregroundStyle(Color.inkSoft)
                     .padding(.bottom, 28)
+            }
+
+            if !codeSent {
+                SignInWithAppleButton(.signIn) { request in
+                    nonce = Self.randomNonce()
+                    request.requestedScopes = [.fullName, .email]
+                    request.nonce = Self.sha256(nonce)
+                } onCompletion: { result in
+                    finishApple(result)
+                }
+                .signInWithAppleButtonStyle(.black)
+                .frame(height: 50)
+                .clipShape(Capsule())
+                .padding(.bottom, 26)
+
+                SmallCapsLabel("Or with your email")
+                    .padding(.bottom, 10)
             }
 
             Group {
@@ -78,10 +98,41 @@ struct SignInView: View {
         .padding(.horizontal, 28)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.paper)
-        .onAppear { focused = true }
         .onChange(of: code) { _, new in
             if new.filter(\.isNumber).count == 6, !working { next() }
         }
+    }
+
+    private func finishApple(_ result: Result<ASAuthorization, Error>) {
+        guard case .success(let auth) = result,
+              let credential = auth.credential as? ASAuthorizationAppleIDCredential,
+              let token = credential.identityToken.flatMap({ String(data: $0, encoding: .utf8) }) else {
+            // Closing the Apple sheet isn't a problem worth mentioning.
+            if case .failure(let error) = result, (error as? ASAuthorizationError)?.code != .canceled {
+                problem = "Sign in with Apple didn't go through. Try again, or use your email."
+            }
+            return
+        }
+        working = true
+        problem = nil
+        Task {
+            defer { working = false }
+            do {
+                try await store.signInWithApple(idToken: token, nonce: nonce, givenName: credential.fullName?.givenName)
+            } catch {
+                problem = "Sign in with Apple didn't go through. Try again, or use your email."
+            }
+        }
+    }
+
+    static func randomNonce() -> String {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        return bytes.map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func sha256(_ text: String) -> String {
+        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     private var ready: Bool {
@@ -155,7 +206,7 @@ struct NameView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.paper)
         .onAppear {
-            name = store.me.name
+            name = store.me.name.isEmpty ? store.suggestedName : store.me.name
             focused = true
         }
     }

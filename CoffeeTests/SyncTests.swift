@@ -25,6 +25,10 @@ final class FakeBackend: Backend, @unchecked Sendable {
         if profiles[id] == nil { profiles[id] = Person(id: id, name: "", handle: "maple-0001") }
         return id
     }
+    func signInWithApple(idToken: String, nonce: String) async throws -> UUID {
+        guard idToken == "apple-token" else { throw Failure() }
+        return try await verify(email: "", code: "123456")
+    }
     func signOut() async throws { userID = nil }
     func profile(_ id: UUID) async throws -> Person {
         guard let p = profiles[id] else { throw Failure() }
@@ -76,6 +80,14 @@ final class SyncTests: XCTestCase {
         await again.start()
         XCTAssertEqual(again.account, .signedIn)
         XCTAssertEqual(again.me.name, "Indy")
+    }
+
+    func testSignInWithAppleSuggestsTheName() async throws {
+        let store = AppStore(saveURL: nil, backend: FakeBackend())
+        await store.start()
+        try await store.signInWithApple(idToken: "apple-token", nonce: "n", givenName: "Indy")
+        XCTAssertEqual(store.account, .needsName)
+        XCTAssertEqual(store.suggestedName, "Indy")
     }
 
     func testWrongCodeStaysSignedOut() async {

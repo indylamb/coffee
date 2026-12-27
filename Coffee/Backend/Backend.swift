@@ -10,6 +10,8 @@ protocol Backend: AnyObject, Sendable {
     func sendCode(to email: String) async throws
     /// Checks the code and signs in. Returns the account id.
     func verify(email: String, code: String) async throws -> UUID
+    /// Signs in with the token from Sign in with Apple. Creates the account the first time.
+    func signInWithApple(idToken: String, nonce: String) async throws -> UUID
     func signOut() async throws
 
     func profile(_ id: UUID) async throws -> Person

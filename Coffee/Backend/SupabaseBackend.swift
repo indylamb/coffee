@@ -30,6 +30,12 @@ final class SupabaseBackend: Backend {
         try await client.auth.verifyOTP(email: email, token: code, type: .email).user.id
     }
 
+    func signInWithApple(idToken: String, nonce: String) async throws -> UUID {
+        try await client.auth.signInWithIdToken(
+            credentials: OpenIDConnectCredentials(provider: .apple, idToken: idToken, nonce: nonce)
+        ).user.id
+    }
+
     func signOut() async throws {
         try await client.auth.signOut()
     }

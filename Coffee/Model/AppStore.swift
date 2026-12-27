@@ -120,6 +120,16 @@ final class AppStore {
         await signedIn(as: id)
     }
 
+    /// The first name Apple shared on a first Sign in with Apple, to fill in the name step.
+    private(set) var suggestedName = ""
+
+    func signInWithApple(idToken: String, nonce: String, givenName: String?) async throws {
+        guard let backend else { return }
+        let id = try await backend.signInWithApple(idToken: idToken, nonce: nonce)
+        suggestedName = givenName ?? ""
+        await signedIn(as: id)
+    }
+
     func setName(_ name: String) async throws {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
